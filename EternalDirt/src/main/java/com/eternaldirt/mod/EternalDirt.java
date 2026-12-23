@@ -52,11 +52,11 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.3.0", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.4.0", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber
 public class EternalDirt {
     public static final String MODID = "eternaldirt";
-    public static Item helmet, chest, legs, boots, sword, shovel, pickaxe, axe, hoe;
+    public static Item helmet, chest, legs, boots, sword, shovel, pickaxe, axe, hoe, diamondStick;
     public static Item.ToolMaterial TOOL = EnumHelper.addToolMaterial("ETERNAL_DIRT", 4, Integer.MAX_VALUE, 80F, 1F, 100);
     private static final UUID ATTACK_DAMAGE_MODIFIER = UUID.fromString("CB3F55D3-645C-4F38-A497-9C13A33DB5CF");
     private static final UUID ATTACK_SPEED_MODIFIER = UUID.fromString("FA233E1C-4180-4865-B01B-BCCE9785ACA3");
@@ -79,6 +79,7 @@ public class EternalDirt {
     @Mod.EventBusSubscriber(modid = MODID)
     public static class Registry {
         @SubscribeEvent public static void items(RegistryEvent.Register<Item> e) {
+            diamondStick = reg(e, new Item(), "diamond_stick");
             helmet = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.HEAD), "eternal_helmet");
             chest = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.CHEST), "eternal_chestplate");
             legs = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.LEGS), "eternal_leggings");
@@ -170,28 +171,34 @@ public class EternalDirt {
         private static Item reg(RegistryEvent.Register<Item> e, Item i, String name) { i.setRegistryName(MODID,name); i.setUnlocalizedName(MODID+"."+name); i.setCreativeTab(CreativeTabs.COMBAT); e.getRegistry().register(i); return i; }
     }
     private static void recipes() {
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"helmet"),null,new ItemStack(helmet),"DDD","D D",'D',Blocks.DIRT);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"chest"),null,new ItemStack(chest),"D D","DDD","DDD",'D',Blocks.DIRT);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"legs"),null,new ItemStack(legs),"DDD","D D","D D",'D',Blocks.DIRT);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"boots"),null,new ItemStack(boots),"D D","D D",'D',Blocks.DIRT);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"sword"),null,new ItemStack(sword),"D","D","S",'D',Blocks.DIRT,'S',Items.STICK);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"shovel"),null,new ItemStack(shovel),"D","S","S",'D',Blocks.DIRT,'S',Items.STICK);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"pickaxe"),null,new ItemStack(pickaxe),"DDD"," S "," S ",'D',Blocks.DIRT,'S',Items.STICK);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"axe"),null,new ItemStack(axe),"DD ","DS "," S ",'D',Blocks.DIRT,'S',Items.STICK);
-        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"hoe"),null,new ItemStack(hoe),"DD "," S "," S ",'D',Blocks.DIRT,'S',Items.STICK);
+        // Armor recipes: diamond armor occupies the specified slot; dirt fills the remaining pattern.
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"helmet"), null, new ItemStack(helmet),
+                "DDD","DHD","   ", 'D', Blocks.DIRT, 'H', Items.DIAMOND_HELMET);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"chest"), null, new ItemStack(chest),
+                "DCD","DDD","DDD", 'D', Blocks.DIRT, 'C', Items.DIAMOND_CHESTPLATE);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"legs"), null, new ItemStack(legs),
+                "DDD","DLD","D D", 'D', Blocks.DIRT, 'L', Items.DIAMOND_LEGGINGS);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"boots"), null, new ItemStack(boots),
+                "   ","DBD","D D", 'D', Blocks.DIRT, 'B', Items.DIAMOND_BOOTS);
+
+        // Two diamond blocks vertically craft four Diamond Sticks.
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"diamond_stick"), null, new ItemStack(diamondStick,4),
+                "D","D", 'D', Blocks.DIAMOND_BLOCK);
+
+        // Tool patterns remain the same as 1.3.0; Diamond Stick replaces ordinary sticks.
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"sword"),null,new ItemStack(sword),"D","D","S",'D',Blocks.DIRT,'S',diamondStick);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"shovel"),null,new ItemStack(shovel),"D","S","S",'D',Blocks.DIRT,'S',diamondStick);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"pickaxe"),null,new ItemStack(pickaxe),"DDD"," S "," S ",'D',Blocks.DIRT,'S',diamondStick);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"axe"),null,new ItemStack(axe),"DD ","DS "," S ",'D',Blocks.DIRT,'S',diamondStick);
+        GameRegistry.addShapedRecipe(new ResourceLocation(MODID,"hoe"),null,new ItemStack(hoe),"DD "," S "," S ",'D',Blocks.DIRT,'S',diamondStick);
     }
     private static void growArea(World w, EntityPlayer p) {
         BlockPos c=p.getPosition(); int grown=0;
         for(BlockPos pos: BlockPos.getAllInBox(c.add(-20,-5,-20),c.add(20,5,20))) {
             IBlockState st=w.getBlockState(pos); Block b=st.getBlock();
-            // Only grow saplings and crop plants; do not affect grass or unrelated IGrowable blocks.
-            boolean supportedPlant =
-                    b instanceof net.minecraft.block.BlockSapling ||
-                    b instanceof net.minecraft.block.BlockCrops ||
-                    b instanceof net.minecraft.block.BlockStem ||
-                    b instanceof net.minecraft.block.BlockNetherWart ||
-                    b instanceof net.minecraft.block.BlockCocoa;
-            if (supportedPlant && b instanceof net.minecraft.block.IGrowable) {
+            // Support all IGrowable crops/plants (including modded crops), but never grass or tall grass.
+            boolean grassLike = b == Blocks.GRASS || b == Blocks.TALLGRASS || b == Blocks.DOUBLE_PLANT;
+            if (!grassLike && b instanceof net.minecraft.block.IGrowable) {
                 net.minecraft.block.IGrowable g = (net.minecraft.block.IGrowable) b;
                 if (g.canGrow(w, pos, st, false) && g.canUseBonemeal(w, w.rand, pos, st)) {
                     g.grow(w, w.rand, pos, st);
