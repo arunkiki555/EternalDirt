@@ -88,7 +88,7 @@ public class EternalDirt {
                     return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(70.0D, -2.4D) : super.getAttributeModifiers(slot, stack);
                 }
                 @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
-                    EnchantmentHelper.addEnchantment(stack, net.minecraft.init.Enchantments.LOOTING, 100);
+                    stack.addEnchantment(net.minecraft.init.Enchantments.LOOTING, 100);
                 }
             }, "eternal_sword");
             shovel = reg(e, new ItemSpade(TOOL) {
@@ -102,7 +102,7 @@ public class EternalDirt {
                     return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(10.0D, -2.8D) : super.getAttributeModifiers(slot, stack);
                 }
                 @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
-                    EnchantmentHelper.addEnchantment(stack, net.minecraft.init.Enchantments.FORTUNE, 100);
+                    stack.addEnchantment(net.minecraft.init.Enchantments.FORTUNE, 100);
                 }
             }, "eternal_pickaxe");
             axe = reg(e, new ItemAxe(TOOL, 9.0F, -3.0F) {
