@@ -1,5 +1,8 @@
 package com.eternaldirt.mod;
 
+import net.minecraft.init.SoundEvents;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.*;
@@ -41,7 +44,6 @@ import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.common.registry.IForgeRegistry;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
@@ -122,7 +124,7 @@ public class EternalDirt {
         if(e.getEntityLiving() instanceof EntityPlayer) {
             EntityPlayer p=(EntityPlayer)e.getEntityLiving();
             boolean full=p.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem()==helmet && p.getItemStackFromSlot(EntityEquipmentSlot.CHEST).getItem()==chest && p.getItemStackFromSlot(EntityEquipmentSlot.LEGS).getItem()==legs && p.getItemStackFromSlot(EntityEquipmentSlot.FEET).getItem()==boots;
-            if(full && (e.getSource().isMagicDamage() || e.getSource().isFireDamage() || e.getSource().isPoisonDamage() || e.getSource().isDamageAbsolute())) e.setAmount(0);
+            if(full && (e.getSource().isMagicDamage() || e.getSource().isFireDamage() || "poison".equals(e.getSource().getDamageType()) || e.getSource().isDamageAbsolute())) e.setAmount(0);
         }
         if(e.getSource().getTrueSource() instanceof EntityPlayer) {
             EntityPlayer p=(EntityPlayer)e.getSource().getTrueSource();
