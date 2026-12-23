@@ -1,6 +1,9 @@
 package com.eternaldirt.mod;
 
 import net.minecraft.init.SoundEvents;
+import com.google.common.collect.HashMultimap;
+import com.google.common.collect.Multimap;
+import java.util.UUID;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
@@ -48,12 +51,23 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.0.0", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.1.0", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber
 public class EternalDirt {
     public static final String MODID = "eternaldirt";
     public static Item helmet, chest, legs, boots, sword, shovel, pickaxe, axe, hoe;
-    public static Item.ToolMaterial TOOL = EnumHelper.addToolMaterial("ETERNAL_DIRT", 4, Integer.MAX_VALUE, 80F, 80F, 100);
+    public static Item.ToolMaterial TOOL = EnumHelper.addToolMaterial("ETERNAL_DIRT", 4, Integer.MAX_VALUE, 80F, 1F, 100);
+    private static final UUID ATTACK_DAMAGE_MODIFIER = UUID.fromString("CB3F55D3-645C-4F38-A497-9C13A33DB5CF");
+    private static final UUID ATTACK_SPEED_MODIFIER = UUID.fromString("FA233E1C-4180-4865-B01B-BCCE9785ACA3");
+
+    private static Multimap<String, AttributeModifier> combatAttributes(double damage, double speed) {
+        Multimap<String, AttributeModifier> attributes = HashMultimap.create();
+        attributes.put(SharedMonsterAttributes.ATTACK_DAMAGE.getName(),
+                new AttributeModifier(ATTACK_DAMAGE_MODIFIER, "Weapon modifier", damage, 0));
+        attributes.put(SharedMonsterAttributes.ATTACK_SPEED.getName(),
+                new AttributeModifier(ATTACK_SPEED_MODIFIER, "Weapon modifier", speed, 0));
+        return attributes;
+    }
     public static ItemArmor.ArmorMaterial ARMOR = EnumHelper.addArmorMaterial("ETERNAL_DIRT", MODID + ":eternal_dirt", 1000000, new int[]{40, 100, 80, 40}, 100, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 8.0F);
 
     @Mod.EventHandler public void init(FMLInitializationEvent e) {
@@ -68,11 +82,39 @@ public class EternalDirt {
             chest = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.CHEST), "eternal_chestplate");
             legs = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.LEGS), "eternal_leggings");
             boots = reg(e, new ItemArmor(ARMOR, 0, EntityEquipmentSlot.FEET), "eternal_boots");
-            sword = reg(e, new ItemSword(TOOL) { @Override public int getItemEnchantability(){return 100;} }, "eternal_sword");
-            shovel = reg(e, new ItemSpade(TOOL), "eternal_shovel");
-            pickaxe = reg(e, new ItemPickaxe(TOOL) { @Override public int getItemEnchantability(){return 100;} }, "eternal_pickaxe");
-            axe = reg(e, new ItemAxe(TOOL, 80F, -3.0F) { @Override public int getItemEnchantability(){return 100;} }, "eternal_axe");
+            sword = reg(e, new ItemSword(TOOL) {
+                @Override public int getItemEnchantability(){return 100;}
+                @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(70.0D, -2.4D) : super.getAttributeModifiers(slot, stack);
+                }
+                @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
+                    EnchantmentHelper.addEnchantment(stack, net.minecraft.init.Enchantments.LOOTING, 100);
+                }
+            }, "eternal_sword");
+            shovel = reg(e, new ItemSpade(TOOL) {
+                @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(11.0D, -3.0D) : super.getAttributeModifiers(slot, stack);
+                }
+            }, "eternal_shovel");
+            pickaxe = reg(e, new ItemPickaxe(TOOL) {
+                @Override public int getItemEnchantability(){return 100;}
+                @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(10.0D, -2.8D) : super.getAttributeModifiers(slot, stack);
+                }
+                @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
+                    EnchantmentHelper.addEnchantment(stack, net.minecraft.init.Enchantments.FORTUNE, 100);
+                }
+            }, "eternal_pickaxe");
+            axe = reg(e, new ItemAxe(TOOL, 9.0F, -3.0F) {
+                @Override public int getItemEnchantability(){return 100;}
+                @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(90.0D, -3.0D) : super.getAttributeModifiers(slot, stack);
+                }
+            }, "eternal_axe");
             hoe = reg(e, new ItemHoe(TOOL) {
+                @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(2.0D, -2.0D) : super.getAttributeModifiers(slot, stack);
+                }
                 @Override public ActionResult<ItemStack> onItemRightClick(World w, EntityPlayer p, EnumHand h) {
                     ItemStack s=p.getHeldItem(h);
                     if (p.isSneaking()) { if(!w.isRemote) growArea(w,p); return new ActionResult<>(EnumActionResult.SUCCESS,s); }
@@ -115,7 +157,7 @@ public class EternalDirt {
         ItemStack held=p.getHeldItemMainhand();
         if(full && held.getItem()==sword && p.isSneaking() && p.ticksExisted%20==0) {
             AxisAlignedBB box=p.getEntityBoundingBox().grow(7,4,7);
-            for(EntityLivingBase target:p.world.getEntitiesWithinAABB(EntityLivingBase.class,box)) if(target!=p) { target.attackEntityFrom(DamageSource.causePlayerDamage(p),100F); target.addPotionEffect(new PotionEffect(MobEffects.WITHER,100,4)); }
+            for(EntityLivingBase target:p.world.getEntitiesWithinAABB(EntityLivingBase.class,box)) if(target!=p) { target.attackEntityFrom(DamageSource.causePlayerDamage(p),70F); target.addPotionEffect(new PotionEffect(MobEffects.WITHER,100,4)); }
             p.world.playEvent(2001,p.getPosition(),Block.getStateId(Blocks.DIRT.getDefaultState()));
         }
     }
@@ -136,6 +178,6 @@ public class EternalDirt {
     }
     public static class EntityThrownAxe extends EntityThrowable {
         public EntityThrownAxe(World w){super(w);} public EntityThrownAxe(World w,EntityLivingBase p){super(w,p);}
-        @Override protected void onImpact(net.minecraft.util.math.RayTraceResult r) { if(r.entityHit instanceof EntityLivingBase && !world.isRemote) r.entityHit.attackEntityFrom(DamageSource.causeThrownDamage(this,getThrower()),160F); if(!world.isRemote) setDead(); }
+        @Override protected void onImpact(net.minecraft.util.math.RayTraceResult r) { if(r.entityHit instanceof EntityLivingBase && !world.isRemote) r.entityHit.attackEntityFrom(DamageSource.causeThrownDamage(this,getThrower()),90F); if(!world.isRemote) setDead(); }
     }
 }
