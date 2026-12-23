@@ -1,18 +1,37 @@
+
 buildscript {
     repositories {
-        jcenter()
+        mavenCentral()
         maven {
-            name = 'forge'
             url = 'https://maven.minecraftforge.net/'
         }
     }
     dependencies {
-        classpath 'net.minecraftforge.gradle:ForgeGradle:2.3-SNAPSHOT'
+        classpath 'net.minecraftforge.gradle:ForgeGradle:5.1.73'
     }
 }
-apply plugin: 'net.minecraftforge.gradle.forge'
+
+apply plugin: 'net.minecraftforge.gradle'
+
 version = '1.0.0'
 group = 'com.eternaldirt'
 archivesBaseName = 'EternalDirt'
+
 sourceCompatibility = targetCompatibility = '1.8'
- minecraft { version = '1.12.2-14.23.5.2860'; runDir = 'run'; mappings = 'snapshot_20171003' }
+
+minecraft {
+    mappings channel: 'snapshot', version: '20171003-1.12'
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+        }
+        server {
+            workingDirectory project.file('run')
+        }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+}
