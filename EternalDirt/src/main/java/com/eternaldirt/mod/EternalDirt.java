@@ -15,6 +15,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.World;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLog;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -51,7 +52,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.1.0", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = EternalDirt.MODID, name = "Eternal Dirt", version = "1.3.0", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber
 public class EternalDirt {
     public static final String MODID = "eternaldirt";
@@ -85,10 +86,10 @@ public class EternalDirt {
             sword = reg(e, new ItemSword(TOOL) {
                 @Override public int getItemEnchantability(){return 100;}
                 @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
-                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(70.0D, -2.4D) : super.getAttributeModifiers(slot, stack);
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(35.0D, -2.4D) : super.getAttributeModifiers(slot, stack);
                 }
                 @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
-                    stack.addEnchantment(net.minecraft.init.Enchantments.LOOTING, 100);
+                    stack.addEnchantment(net.minecraft.init.Enchantments.LOOTING, 50);
                 }
             }, "eternal_sword");
             shovel = reg(e, new ItemSpade(TOOL) {
@@ -102,13 +103,57 @@ public class EternalDirt {
                     return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(10.0D, -2.8D) : super.getAttributeModifiers(slot, stack);
                 }
                 @Override public void onCreated(ItemStack stack, World world, EntityPlayer player) {
-                    stack.addEnchantment(net.minecraft.init.Enchantments.FORTUNE, 100);
+                    stack.addEnchantment(net.minecraft.init.Enchantments.FORTUNE, 50);
                 }
             }, "eternal_pickaxe");
             axe = reg(e, new ItemAxe(TOOL, 9.0F, -3.0F) {
                 @Override public int getItemEnchantability(){return 100;}
                 @Override public Multimap<String, AttributeModifier> getAttributeModifiers(EntityEquipmentSlot slot, ItemStack stack) {
-                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(90.0D, -3.0D) : super.getAttributeModifiers(slot, stack);
+                    return slot == EntityEquipmentSlot.MAINHAND ? combatAttributes(45.0D, -3.0D) : super.getAttributeModifiers(slot, stack);
+                }
+
+                // Tree Feller: break connected log blocks when one log is mined.
+                @Override
+                public boolean onBlockStartBreak(ItemStack stack, BlockPos pos, EntityPlayer player) {
+                    World world = player.world;
+                    if (world.isRemote) return true;
+                    IBlockState startState = world.getBlockState(pos);
+                    if (!(startState.getBlock() instanceof BlockLog)) return false;
+
+                    java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<BlockPos>();
+                    java.util.HashSet<BlockPos> visited = new java.util.HashSet<BlockPos>();
+                    queue.add(pos);
+                    visited.add(pos);
+                    int broken = 0;
+                    final int MAX_LOGS = 256;
+                    final int MAX_DISTANCE = 32;
+
+                    while (!queue.isEmpty() && broken < MAX_LOGS) {
+                        BlockPos current = queue.removeFirst();
+                        if (current.distanceSq(pos) > (double) MAX_DISTANCE * MAX_DISTANCE) continue;
+                        IBlockState state = world.getBlockState(current);
+                        Block block = state.getBlock();
+                        if (!(block instanceof BlockLog)) continue;
+
+                        net.minecraft.tileentity.TileEntity tile = world.getTileEntity(current);
+                        block.harvestBlock(world, player, current, state, tile, stack);
+                        world.setBlockToAir(current);
+                        broken++;
+
+                        for (int dx = -1; dx <= 1; dx++) {
+                            for (int dy = -1; dy <= 1; dy++) {
+                                for (int dz = -1; dz <= 1; dz++) {
+                                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                                    BlockPos next = current.add(dx, dy, dz);
+                                    if (visited.add(next)) {
+                                        IBlockState nextState = world.getBlockState(next);
+                                        if (nextState.getBlock() instanceof BlockLog) queue.addLast(next);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return true;
                 }
             }, "eternal_axe");
             hoe = reg(e, new ItemHoe(TOOL) {
@@ -139,12 +184,22 @@ public class EternalDirt {
         BlockPos c=p.getPosition(); int grown=0;
         for(BlockPos pos: BlockPos.getAllInBox(c.add(-20,-5,-20),c.add(20,5,20))) {
             IBlockState st=w.getBlockState(pos); Block b=st.getBlock();
-            if(b instanceof net.minecraft.block.IGrowable) {
-                net.minecraft.block.IGrowable g=(net.minecraft.block.IGrowable)b;
-                if(g.canGrow(w,pos,st,w.isRemote) && g.canUseBonemeal(w,w.rand,pos,st)) { g.grow(w,w.rand,pos,st); grown++; }
+            // Only grow saplings and crop plants; do not affect grass or unrelated IGrowable blocks.
+            boolean supportedPlant =
+                    b instanceof net.minecraft.block.BlockSapling ||
+                    b instanceof net.minecraft.block.BlockCrops ||
+                    b instanceof net.minecraft.block.BlockStem ||
+                    b instanceof net.minecraft.block.BlockNetherWart ||
+                    b instanceof net.minecraft.block.BlockCocoa;
+            if (supportedPlant && b instanceof net.minecraft.block.IGrowable) {
+                net.minecraft.block.IGrowable g = (net.minecraft.block.IGrowable) b;
+                if (g.canGrow(w, pos, st, false) && g.canUseBonemeal(w, w.rand, pos, st)) {
+                    g.grow(w, w.rand, pos, st);
+                    grown++;
+                }
             }
         }
-        p.sendStatusMessage(new TextComponentString("Eternal Dirt: accelerated nearby growth."),true);
+        p.sendStatusMessage(new TextComponentString("Eternal Dirt: accelerated " + grown + " saplings/crops."), true);
     }
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase!=TickEvent.Phase.END || e.player.world.isRemote) return;
